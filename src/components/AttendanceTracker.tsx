@@ -1,83 +1,35 @@
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Calendar, Search, Settings, RefreshCw } from "lucide-react";
+import { Calendar, Search, RefreshCw, AlertCircle, Users, TrendingUp, CheckCircle, XCircle, HelpCircle } from "lucide-react";
 import { AttendanceCalendar } from "./AttendanceCalendar";
+import ClassToggle from "./ClassToggle";
+import { useAttendance } from "@/contexts/AttendanceContext";
 import { useToast } from "@/hooks/use-toast";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import type { Student, AttendanceRecord } from "@/types/attendance";
 
-export interface Student {
-  id: string;
-  name: string;
-  rollNumber: string;
-  attendanceRecords: AttendanceRecord[];
-}
-
-export interface AttendanceRecord {
-  date: string;
-  status: 'present' | 'absent';
-}
+// Types moved to shared file to avoid circular dependencies
 
 const AttendanceTracker = () => {
-  const [students, setStudents] = useState<Student[]>([]);
+  const { 
+    students, 
+    isLoading, 
+    error, 
+    refreshData, 
+    currentClass, 
+    isConfigured
+  } = useAttendance();
+  
   const [filteredStudents, setFilteredStudents] = useState<Student[]>([]);
   const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
-  const [isLoading, setIsLoading] = useState(true);
-  const [showSettings, setShowSettings] = useState(false);
   const { toast } = useToast();
 
-  // Mock data for demonstration
-  useEffect(() => {
-    const mockData: Student[] = [
-      {
-        id: "1",
-        name: "Adnan",
-        rollNumber: "001",
-        attendanceRecords: [
-          { date: "2024-01-15", status: "present" },
-          { date: "2024-01-16", status: "present" },
-          { date: "2024-01-17", status: "absent" },
-          { date: "2024-01-18", status: "present" },
-          { date: "2024-01-19", status: "present" },
-        ]
-      },
-      {
-        id: "2",
-        name: "Athul Krishna",
-        rollNumber: "002",
-        attendanceRecords: [
-          { date: "2024-01-15", status: "present" },
-          { date: "2024-01-16", status: "absent" },
-          { date: "2024-01-17", status: "present" },
-          { date: "2024-01-18", status: "present" },
-          { date: "2024-01-19", status: "absent" },
-        ]
-      },
-      {
-        id: "3",
-        name: "Karthik P",
-        rollNumber: "003",
-        attendanceRecords: [
-          { date: "2024-01-15", status: "present" },
-          { date: "2024-01-16", status: "present" },
-          { date: "2024-01-17", status: "present" },
-          { date: "2024-01-18", status: "absent" },
-          { date: "2024-01-19", status: "present" },
-        ]
-      },
-    ];
-
-    setTimeout(() => {
-      setStudents(mockData);
-      setFilteredStudents(mockData);
-      setIsLoading(false);
-    }, 1000);
-  }, []);
-
+  // Filter students based on search query
   useEffect(() => {
     const filtered = students.filter(student =>
       student.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -86,9 +38,78 @@ const AttendanceTracker = () => {
     setFilteredStudents(filtered);
   }, [searchQuery, students]);
 
+  // Date normalization helper (same as in AttendanceCalendar)
+  const normalizeDate = (dateStr: string): string => {
+    if (!dateStr) return '';
+    
+    try {
+      // If it's already in YYYY-MM-DD format
+      if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+        return dateStr;
+      }
+      
+      // Try parsing as DD/MM/YYYY or DD-MM-YYYY or DD.MM.YYYY
+      if (/^\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{4}$/.test(dateStr)) {
+        const parts = dateStr.split(/[\/\-\.]/);
+        if (parts.length === 3) {
+          const day = parts[0].padStart(2, '0');
+          const month = parts[1].padStart(2, '0');
+          const year = parts[2];
+          return `${year}-${month}-${day}`;
+        }
+      }
+      
+      // Try parsing as MM/DD/YYYY or MM-DD-YYYY or MM.DD.YYYY
+      if (/^\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{4}$/.test(dateStr)) {
+        const parts = dateStr.split(/[\/\-\.]/);
+        if (parts.length === 3) {
+          const month = parts[0].padStart(2, '0');
+          const day = parts[1].padStart(2, '0');
+          const year = parts[2];
+          return `${year}-${month}-${day}`;
+        }
+      }
+      
+      // Try parsing with 2-digit year
+      if (/^\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{2}$/.test(dateStr)) {
+        const parts = dateStr.split(/[\/\-\.]/);
+        if (parts.length === 3) {
+          const day = parts[0].padStart(2, '0');
+          const month = parts[1].padStart(2, '0');
+          const year = '20' + parts[2]; // Assume 20xx
+          return `${year}-${month}-${day}`;
+        }
+      }
+      
+      // Try parsing as a Date object and use local date
+      const date = new Date(dateStr);
+      if (!isNaN(date.getTime())) {
+        const year = date.getFullYear();
+        const month = String(date.getMonth() + 1).padStart(2, '0');
+        const day = String(date.getDate()).padStart(2, '0');
+        return `${year}-${month}-${day}`;
+      }
+      
+      return dateStr; // Return as-is if we can't parse it
+    } catch (error) {
+      console.warn('Error normalizing date:', dateStr, error);
+      return dateStr;
+    }
+  };
+
   const getTodayStatus = (student: Student) => {
-    const today = new Date().toISOString().split('T')[0];
-    const todayRecord = student.attendanceRecords.find(record => record.date === today);
+    // Use local date instead of UTC to avoid timezone issues
+    const today = new Date();
+    const year = today.getFullYear();
+    const month = String(today.getMonth() + 1).padStart(2, '0');
+    const day = String(today.getDate()).padStart(2, '0');
+    const todayStr = `${year}-${month}-${day}`;
+    
+    const todayRecord = student.attendanceRecords.find(record => {
+      const normalizedRecordDate = normalizeDate(record.date);
+      return normalizedRecordDate === todayStr;
+    });
+    
     return todayRecord?.status || 'unknown';
   };
 
@@ -103,89 +124,188 @@ const AttendanceTracker = () => {
     return total > 0 ? Math.round((present / total) * 100) : 0;
   };
 
-  const handleRefresh = () => {
-    setIsLoading(true);
+  const handleRefresh = async () => {
     toast({
       title: "Refreshing data...",
       description: "Fetching latest attendance data from Google Sheets",
     });
     
-    // Simulate API call
-    setTimeout(() => {
-      setIsLoading(false);
+    try {
+      await refreshData();
       toast({
         title: "Data refreshed",
         description: "Attendance data has been updated successfully",
       });
-    }, 2000);
+    } catch (error) {
+      toast({
+        title: "Refresh failed",
+        description: "Failed to fetch data from Google Sheets",
+        variant: "destructive",
+      });
+    }
   };
 
+  // Calculate overall statistics
+  const getOverallStats = () => {
+    const totalStudents = students.length;
+    const presentToday = students.filter(student => getTodayStatus(student) === 'present').length;
+    const averageAttendance = students.length > 0 
+      ? Math.round(students.reduce((acc, student) => acc + getAttendancePercentage(student), 0) / students.length)
+      : 0;
+    
+    return { totalStudents, presentToday, averageAttendance };
+  };
+
+  const stats = getOverallStats();
+
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900">
       {/* Header */}
       <motion.header 
         initial={{ opacity: 0, y: -20 }}
         animate={{ opacity: 1, y: 0 }}
-        className="border-b border-border bg-card/50 backdrop-blur-sm sticky top-0 z-50"
+        className="bg-slate-900/95 backdrop-blur-xl border-b border-slate-700/50 sticky top-0 z-50 shadow-2xl"
       >
-        <div className="container mx-auto px-4 py-6">
-          <div className="flex items-center justify-between">
-            <motion.div
-              initial={{ opacity: 0, x: -20 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ delay: 0.1 }}
-            >
-              <h1 className="text-3xl font-bold bg-gradient-primary bg-clip-text text-transparent">
-                Inspire The Pioneer
-              </h1>
-              <p className="text-muted-foreground mt-1">Attendance Tracker</p>
-            </motion.div>
-            
-            <div className="flex items-center gap-3">
+        <div className="container mx-auto px-3 py-3 sm:px-4 sm:py-6">
+          {/* Mobile-first layout */}
+          <div className="space-y-3 sm:space-y-0">
+            {/* Top row: Title and Refresh */}
+            <div className="flex items-center justify-between">
+              <motion.div
+                initial={{ opacity: 0, x: -20 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: 0.1 }}
+                className="flex-1 min-w-0"
+              >
+                <h1 className="text-xl sm:text-2xl md:text-3xl font-bold bg-gradient-to-r from-blue-400 via-purple-400 to-cyan-400 bg-clip-text text-transparent truncate">
+                  Inspire The Pioneer
+                </h1>
+                <p className="text-slate-300 text-xs sm:text-sm">Attendance Tracker</p>
+              </motion.div>
+              
               <Button
                 variant="outline"
                 size="sm"
                 onClick={handleRefresh}
                 disabled={isLoading}
-                className="hidden sm:flex"
+                className="ml-3 flex-shrink-0 h-8 w-8 sm:h-9 sm:w-auto sm:px-3"
               >
-                <RefreshCw className={`h-4 w-4 mr-2 ${isLoading ? 'animate-spin' : ''}`} />
-                Refresh
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setShowSettings(true)}
-                className="hidden sm:flex"
-              >
-                <Settings className="h-4 w-4 mr-2" />
-                Settings
+                <RefreshCw className={`h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} />
+                <span className="hidden sm:inline sm:ml-2">Refresh</span>
               </Button>
             </div>
-          </div>
 
-          {/* Search Bar */}
-          <motion.div 
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.2 }}
-            className="mt-6 relative max-w-md"
-          >
-            <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-            <Input
-              placeholder="Search students..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-10"
-            />
-          </motion.div>
+            {/* Second row: Class Toggle and Search */}
+            <div className="flex flex-col space-y-3 sm:flex-row sm:items-center sm:justify-between sm:space-y-0">
+              <div className="w-full sm:w-auto">
+                <ClassToggle />
+              </div>
+              
+              {/* Search Bar */}
+              <motion.div 
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.2 }}
+                className="w-full sm:max-w-md"
+              >
+                <div className="relative">
+                  <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-slate-400" />
+                  <Input
+                    placeholder="Search students..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="pl-10 h-10 bg-slate-800/80 border-slate-600 focus:ring-2 focus:ring-blue-400/30 text-slate-100 placeholder:text-slate-400 text-sm no-zoom touch-target"
+                  />
+                </div>
+              </motion.div>
+            </div>
+          </div>
         </div>
       </motion.header>
 
+      {/* Error Alert */}
+      {error && (
+        <div className="container mx-auto px-4 pt-4">
+          <Alert variant="destructive" className="border-red-500/50 bg-red-900/20 text-red-100">
+            <AlertCircle className="h-4 w-4" />
+            <AlertDescription>
+              <div className="space-y-2">
+                <p className="font-medium">{error}</p>
+                {error.includes('Access denied') && (
+                  <div className="text-sm space-y-1">
+                    <p>To fix this issue:</p>
+                    <ol className="list-decimal list-inside space-y-1 ml-2">
+                      <li>Make sure your Google Sheet is publicly accessible (Anyone with the link can view)</li>
+                      <li>Enable the Google Sheets API in your Google Cloud Console</li>
+                      <li>Ensure your API key has the necessary permissions</li>
+                      <li>Check that the sheet ID is correct</li>
+                    </ol>
+                  </div>
+                )}
+              </div>
+            </AlertDescription>
+          </Alert>
+        </div>
+      )}
+
+      {/* Statistics Cards */}
+      {!isLoading && students.length > 0 && (
+        <motion.div 
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.3 }}
+          className="container mx-auto px-3 py-4 sm:px-4 sm:py-6"
+        >
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-6">
+            <Card className="bg-slate-800/80 backdrop-blur-sm border-slate-700/50 shadow-xl">
+              <CardContent className="p-3 sm:p-6">
+                <div className="flex items-center gap-2 sm:gap-3">
+                  <div className="p-2 bg-blue-500/20 rounded-lg flex-shrink-0">
+                    <Users className="h-4 w-4 sm:h-5 sm:w-5 text-blue-400" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs sm:text-sm text-slate-300 truncate">Total Students</p>
+                    <p className="text-lg sm:text-2xl font-bold text-slate-100">{stats.totalStudents}</p>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card className="bg-slate-800/80 backdrop-blur-sm border-slate-700/50 shadow-xl">
+              <CardContent className="p-3 sm:p-6">
+                <div className="flex items-center gap-2 sm:gap-3">
+                  <div className="p-2 bg-green-500/20 rounded-lg flex-shrink-0">
+                    <TrendingUp className="h-4 w-4 sm:h-5 sm:w-5 text-green-400" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs sm:text-sm text-slate-300 truncate">Present Today</p>
+                    <p className="text-lg sm:text-2xl font-bold text-slate-100">{stats.presentToday}</p>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card className="bg-slate-800/80 backdrop-blur-sm border-slate-700/50 shadow-xl">
+              <CardContent className="p-3 sm:p-6">
+                <div className="flex items-center gap-2 sm:gap-3">
+                  <div className="p-2 bg-purple-500/20 rounded-lg flex-shrink-0">
+                    <Calendar className="h-4 w-4 sm:h-5 sm:w-5 text-purple-400" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs sm:text-sm text-slate-300 truncate">Avg. Attendance</p>
+                    <p className="text-lg sm:text-2xl font-bold text-slate-100">{stats.averageAttendance}%</p>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        </motion.div>
+      )}
+
       {/* Students List */}
-      <main className="container mx-auto px-4 py-8">
+      <main className="container mx-auto px-3 pb-6 sm:px-4 sm:pb-8">
         {isLoading ? (
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-3 sm:gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {[...Array(6)].map((_, i) => (
               <motion.div
                 key={i}
@@ -193,13 +313,13 @@ const AttendanceTracker = () => {
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: i * 0.1 }}
               >
-                <Card className="shadow-card animate-pulse">
-                  <CardContent className="p-6">
-                    <div className="h-4 bg-muted rounded w-3/4 mb-2"></div>
-                    <div className="h-3 bg-muted rounded w-1/2 mb-4"></div>
+                <Card className="bg-slate-800/80 backdrop-blur-sm border-slate-700/50 animate-pulse shadow-xl">
+                  <CardContent className="p-3 sm:p-6">
+                    <div className="h-4 bg-slate-700 rounded w-3/4 mb-2"></div>
+                    <div className="h-3 bg-slate-700 rounded w-1/2 mb-3"></div>
                     <div className="flex justify-between items-center">
-                      <div className="h-6 bg-muted rounded w-16"></div>
-                      <div className="h-4 bg-muted rounded w-12"></div>
+                      <div className="h-5 bg-slate-700 rounded w-16"></div>
+                      <div className="h-4 bg-slate-700 rounded w-12"></div>
                     </div>
                   </CardContent>
                 </Card>
@@ -210,7 +330,7 @@ const AttendanceTracker = () => {
           <motion.div 
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            className="grid gap-4 md:grid-cols-2 lg:grid-cols-3"
+            className="grid gap-3 sm:gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
           >
             <AnimatePresence>
               {filteredStudents.map((student, index) => {
@@ -224,41 +344,62 @@ const AttendanceTracker = () => {
                     initial={{ opacity: 0, y: 20 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -20 }}
-                    transition={{ delay: index * 0.1 }}
-                    whileHover={{ y: -4 }}
-                    className="cursor-pointer"
+                    transition={{ delay: index * 0.03 }}
+                    whileHover={{ y: -1, scale: 1.01 }}
+                    whileTap={{ scale: 0.99 }}
+                    className="cursor-pointer active:scale-95"
                     onClick={() => setSelectedStudent(student)}
                   >
-                    <Card className="shadow-card hover:shadow-elevated transition-all duration-300 border-border/50 hover:border-primary/20">
-                      <CardContent className="p-6">
-                        <div className="flex items-start justify-between mb-4">
-                          <div>
-                            <h3 className="font-semibold text-lg text-foreground">
+                    <Card className="bg-slate-800/90 backdrop-blur-sm border-slate-700/50 hover:border-blue-400/50 transition-all duration-300 shadow-xl hover:shadow-2xl group">
+                      <CardContent className="p-3 sm:p-6">
+                        <div className="flex items-start justify-between mb-2 sm:mb-3">
+                          <div className="flex-1 min-w-0">
+                            <h3 className="font-semibold text-sm sm:text-base md:text-lg text-slate-100 truncate leading-tight mb-1">
                               {student.name}
                             </h3>
-                            <p className="text-sm text-muted-foreground">
-                              Roll: {student.rollNumber}
-                            </p>
                           </div>
-                          <Badge 
-                            variant={todayStatus === 'present' ? 'default' : 'destructive'}
-                            className={todayStatus === 'present' ? 'bg-success hover:bg-success/80' : ''}
+                          {/* Today's Status Badge */}
+                          <motion.div
+                            initial={{ opacity: 0, scale: 0.8 }}
+                            animate={{ opacity: 1, scale: 1 }}
+                            transition={{ delay: 0.1 }}
+                            className={`px-2 py-0.5 rounded-full text-xs font-medium flex-shrink-0 flex items-center gap-1 ml-2 ${
+                              todayStatus === 'present' 
+                                ? 'bg-green-500/20 text-green-300 border border-green-400/30' 
+                                : todayStatus === 'absent'
+                                ? 'bg-red-500/20 text-red-300 border border-red-400/30'
+                                : 'bg-slate-500/20 text-slate-400 border border-slate-500/30'
+                            }`}
                           >
-                            {todayStatus === 'present' ? 'Present' : 
-                             todayStatus === 'absent' ? 'Absent' : 'Unknown'}
-                          </Badge>
+                            {todayStatus === 'present' ? (
+                              <>
+                                <CheckCircle className="h-3 w-3" />
+                                <span>Present</span>
+                              </>
+                            ) : todayStatus === 'absent' ? (
+                              <>
+                                <XCircle className="h-3 w-3" />
+                                <span>Absent</span>
+                              </>
+                            ) : (
+                              <>
+                                <HelpCircle className="h-3 w-3" />
+                                <span>No Data</span>
+                              </>
+                            )}
+                          </motion.div>
                         </div>
                         
                         <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-2">
-                            <Calendar className="h-4 w-4 text-muted-foreground" />
-                            <span className="text-sm text-muted-foreground">
-                              {present}/{total} days
+                          <div className="flex items-center gap-1.5">
+                            <Calendar className="h-3 w-3 text-slate-400 flex-shrink-0" />
+                            <span className="text-xs text-slate-400">
+                              {present}/{total}
                             </span>
                           </div>
-                          <span className={`text-sm font-medium ${
-                            percentage >= 75 ? 'text-success' : 
-                            percentage >= 50 ? 'text-primary' : 'text-destructive'
+                          <span className={`text-xs font-semibold ${
+                            percentage >= 75 ? 'text-green-400' : 
+                            percentage >= 50 ? 'text-blue-400' : 'text-red-400'
                           }`}>
                             {percentage}%
                           </span>
@@ -272,18 +413,34 @@ const AttendanceTracker = () => {
           </motion.div>
         )}
 
-        {!isLoading && filteredStudents.length === 0 && (
+        {!isLoading && filteredStudents.length === 0 && !error && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            className="text-center py-12"
+            className="text-center py-8 sm:py-12 px-4"
           >
-            <div className="text-6xl mb-4">📚</div>
-            <h3 className="text-lg font-medium text-foreground mb-2">
+            <div className="text-4xl sm:text-6xl mb-3 sm:mb-4">📚</div>
+            <h3 className="text-base sm:text-lg font-medium text-slate-100 mb-2">
               No students found
             </h3>
-            <p className="text-muted-foreground">
-              Try adjusting your search query
+            <p className="text-sm sm:text-base text-slate-400 max-w-md mx-auto">
+              {searchQuery ? 'Try adjusting your search query' : 'No student data found in Google Sheets. Please check your sheet has data in the correct format.'}
+            </p>
+          </motion.div>
+        )}
+
+        {!isLoading && filteredStudents.length === 0 && error && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            className="text-center py-8 sm:py-12 px-4"
+          >
+            <div className="text-4xl sm:text-6xl mb-3 sm:mb-4">⚠️</div>
+            <h3 className="text-base sm:text-lg font-medium text-slate-100 mb-2">
+              Unable to load data
+            </h3>
+            <p className="text-sm sm:text-base text-slate-400 max-w-md mx-auto">
+              Please check your Google Sheets configuration and try again.
             </p>
           </motion.div>
         )}
@@ -291,39 +448,17 @@ const AttendanceTracker = () => {
 
       {/* Student Details Modal */}
       <Dialog open={!!selectedStudent} onOpenChange={() => setSelectedStudent(null)}>
-        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle className="text-xl">
+        <DialogContent className="max-w-4xl max-h-[95vh] sm:max-h-[90vh] overflow-y-auto bg-slate-900 border-slate-700 mx-2 sm:mx-0 mobile-scroll">
+          <DialogHeader className="pb-3">
+            <DialogTitle className="text-lg sm:text-xl text-slate-100 pr-8">
               {selectedStudent?.name} - Attendance History
             </DialogTitle>
           </DialogHeader>
           {selectedStudent && (
-            <AttendanceCalendar student={selectedStudent} />
-          )}
-        </DialogContent>
-      </Dialog>
-
-      {/* Settings Modal Placeholder */}
-      <Dialog open={showSettings} onOpenChange={setShowSettings}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Settings</DialogTitle>
-          </DialogHeader>
-          <div className="py-4">
-            <p className="text-muted-foreground">
-              Google Sheets integration settings will be implemented here.
-            </p>
-            <div className="mt-4 space-y-2">
-              <div>
-                <label className="text-sm font-medium">Sheet ID</label>
-                <Input placeholder="Enter your Google Sheet ID" className="mt-1" />
-              </div>
-              <div>
-                <label className="text-sm font-medium">API Key</label>
-                <Input placeholder="Enter your Google Sheets API key" className="mt-1" />
-              </div>
+            <div className="px-1 sm:px-0">
+              <AttendanceCalendar student={selectedStudent} />
             </div>
-          </div>
+          )}
         </DialogContent>
       </Dialog>
     </div>

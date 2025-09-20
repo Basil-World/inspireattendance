@@ -10,51 +10,67 @@ There are several ways of editing your application.
 
 **Use Lovable**
 
-Simply visit the [Lovable Project](https://lovable.dev/projects/570f23b6-886c-409e-9bf7-4d85b4e39ec0) and start prompting.
+## Google Sheets Setup
 
-Changes made via Lovable will be committed automatically to this repo.
+### 1. Create Google Sheets API Key
 
-**Use your preferred IDE**
+1. Go to [Google Cloud Console](https://console.cloud.google.com/)
+2. Create a new project or select an existing one
+3. Enable the Google Sheets API
+4. Create credentials (API Key)
+5. Restrict the API key to Google Sheets API for security
 
-If you want to work locally using your own IDE, you can clone this repo and push changes. Pushed changes will also be reflected in Lovable.
+### 2. Prepare Your Google Sheet
 
-The only requirement is having Node.js & npm installed - [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating)
+Your Google Sheet should have the following structure:
 
-Follow these steps:
+#### Sheet Names:
+- `Plus One` - For Plus One class students
+- `Plus Two` - For Plus Two class students
+- `Plus One Attendance` - For Plus One attendance records (optional)
+- `Plus Two Attendance` - For Plus Two attendance records (optional)
 
-```sh
-# Step 1: Clone the repository using the project's Git URL.
-git clone <YOUR_GIT_URL>
+#### Column Structure:
+- **Column A**: Student Name
+- **Column B**: Roll Number
+- **Additional columns**: Can be used for other student information
 
-# Step 2: Navigate to the project directory.
-cd <YOUR_PROJECT_NAME>
-
-# Step 3: Install the necessary dependencies.
-npm i
-
-# Step 4: Start the development server with auto-reloading and an instant preview.
-npm run dev
+#### Example Sheet Structure:
+```
+| Name          | Roll Number | Email               |
+|---------------|-------------|---------------------|
+| Adnan         | 001         | adnan@example.com   |
+| Athul Krishna | 002         | athul@example.com   |
+| Karthik P     | 003         | karthik@example.com |
 ```
 
-**Edit a file directly in GitHub**
+### 3. Configure the Application
 
-- Navigate to the desired file(s).
-- Click the "Edit" button (pencil icon) at the top right of the file view.
-- Make your changes and commit the changes.
+1. Get your Google Sheet ID from the URL:
+   ```
+   https://docs.google.com/spreadsheets/d/[SHEET_ID]/edit
+   ```
 
-**Use GitHub Codespaces**
+2. In the application, click the **Settings** button in the header
 
-- Navigate to the main page of your repository.
-- Click on the "Code" button (green button) near the top right.
-- Select the "Codespaces" tab.
-- Click on "New codespace" to launch a new Codespace environment.
-- Edit files directly within the Codespace and commit and push your changes once you're done.
+3. Enter your:
+   - **Sheet ID**: `1eLEY8EXD758obmzU9XZg5jxGWc2L43V7kLTir-fmH_Q`
+   - **API Key**: `AIzaSyDwoIjPNFJ9ZwzcVbHJTY2NzrHevQQlB84`
 
-## What technologies are used for this project?
+4. Click **Save Configuration**
 
-This project is built with:
+## Getting Started
 
-- Vite
+1. Clone the repository
+2. Install dependencies:
+   ```bash
+   npm install
+   ```
+3. Start the development server:
+   ```bash
+   npm run dev
+   ```
+4. Open [http://localhost:8080](http://localhost:8080) in your browser
 - TypeScript
 - React
 - shadcn-ui

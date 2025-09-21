@@ -31,8 +31,8 @@ export const AttendanceProvider: React.FC<AttendanceProviderProps> = ({ children
 
   // Default configuration - you can modify these or make them configurable
   const SHEET_IDS = {
-    'plus-one': '1eLEY8EXD758obmzU9XZg5jxGWc2L43V7kLTir-fmH_Q',
-    'plus-two': '1-ZKvIvNBuc-OWfc4H1ptBZLI7Nv6Uis2ClqGtaFn3I4'
+    'plus-one': '1-ZKvIvNBuc-OWfc4H1ptBZLI7Nv6Uis2ClqGtaFn3I4',
+    'plus-two': '1eLEY8EXD758obmzU9XZg5jxGWc2L43V7kLTir-fmH_Q'
   };
   const DEFAULT_API_KEY = 'AIzaSyD56Y_J-GVpM_6gU3s45EeiqB3luyLi7YA';
   const SHEET_NAMES = {

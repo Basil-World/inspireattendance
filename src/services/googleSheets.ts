@@ -1,3 +1,6 @@
+import { ClassType } from "@/contexts/AttendanceContext";
+import { retryFetch } from "@/lib/fetch-utils";
+
 export interface SheetStudent {
   name: string;
   rollNumber: string;
@@ -15,11 +18,19 @@ export class GoogleSheetsService {
   }
 
   private async fetchValues(range: string) {
-    const url = `https://sheets.googleapis.com/v4/spreadsheets/${this.sheetId}/values/${encodeURIComponent(range)}?key=${this.apiKey}`;
-    
     try {
+      const url = `https://sheets.googleapis.com/v4/spreadsheets/${this.sheetId}/values/${encodeURIComponent(range)}?key=${this.apiKey}`;
       console.log('Fetching from URL:', url); // Debug log
-      const res = await fetch(url);
+      
+      const res = await retryFetch(url, {
+        method: 'GET',
+        headers: {
+          'Accept': 'application/json',
+          'Content-Type': 'application/json',
+        },
+        mode: 'cors',
+        cache: 'no-cache',
+      });
       
       if (!res.ok) {
         const text = await res.text();

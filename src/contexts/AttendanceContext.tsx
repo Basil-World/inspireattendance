@@ -104,13 +104,16 @@ export const AttendanceProvider: React.FC<AttendanceProviderProps> = ({ children
   };
 
   const refreshData = async () => {
-    // Reconfigure the service with the correct sheet ID for the current class
-    await configureSheets(SHEET_IDS[currentClass], DEFAULT_API_KEY);
+    setIsLoading(true);
+    setError(null);
     
-    if (!sheetsService) {
-      setError('Google Sheets service not configured');
-      return;
-    }
+    try {
+      // Reconfigure the service with the correct sheet ID for the current class
+      await configureSheets(SHEET_IDS[currentClass], DEFAULT_API_KEY);
+      
+      if (!sheetsService) {
+        throw new Error('Google Sheets service not configured');
+      }
 
     setIsLoading(true);
     setError(null);

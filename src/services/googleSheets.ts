@@ -73,8 +73,10 @@ export class GoogleSheetsService {
   async getStudentData(className: 'plus-one' | 'plus-two'): Promise<SheetStudent[]> {
     try {
       const sheetName = 'Sheet1'; // Both sheets use Sheet1
-      // Fetch names from A2:A60 and all attendance columns (B:Z to cover multiple dates)
-      const range = `${sheetName}!A2:Z60`;
+      // Use different ranges based on class type
+      const range = className === 'plus-two' 
+        ? `${sheetName}!A2:Z74` // Plus Two: up to 73 students (A2:A74)
+        : `${sheetName}!A2:Z60`; // Plus One: up to 58 students
       console.log(`Fetching data from sheet: ${this.sheetId}, range: ${range}`); // Debug log
       const data = await this.fetchValues(range);
       const rows = data.values;

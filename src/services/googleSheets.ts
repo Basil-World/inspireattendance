@@ -18,10 +18,12 @@ export class GoogleSheetsService {
     const url = `https://sheets.googleapis.com/v4/spreadsheets/${this.sheetId}/values/${encodeURIComponent(range)}?key=${this.apiKey}`;
     
     try {
+      console.log('Fetching from URL:', url); // Debug log
       const res = await fetch(url);
       
       if (!res.ok) {
         const text = await res.text();
+        console.error('API Error Response:', text); // Debug log
         
         // Handle specific error cases
         if (res.status === 403) {
@@ -45,7 +47,7 @@ export class GoogleSheetsService {
 
   async getDateHeaders(className: 'plus-one' | 'plus-two'): Promise<string[]> {
     try {
-      const sheetName = className === 'plus-one' ? 'Sheet1' : 'Plus Two';
+      const sheetName = className === 'plus-one' ? 'Sheet1' : 'Sheet2'; // Changed from 'Plus Two' to 'Sheet2'
       // Fetch the first row to get date headers (B1, C1, D1, etc.)
       const range = `${sheetName}!B1:Z1`;
       const data = await this.fetchValues(range);
@@ -59,12 +61,16 @@ export class GoogleSheetsService {
 
   async getStudentData(className: 'plus-one' | 'plus-two'): Promise<SheetStudent[]> {
     try {
-      const sheetName = className === 'plus-one' ? 'Sheet1' : 'Plus Two';
+      const sheetName = className === 'plus-one' ? 'Sheet1' : 'Sheet2'; // Changed from 'Plus Two' to 'Sheet2'
       // Fetch names from A2:A60 and all attendance columns (B:Z to cover multiple dates)
       const range = `${sheetName}!A2:Z60`;
+      console.log(`Fetching data from sheet: ${this.sheetId}, range: ${range}`); // Debug log
       const data = await this.fetchValues(range);
       const rows = data.values;
-      if (!rows || rows.length === 0) return [];
+      if (!rows || rows.length === 0) {
+        console.log('No data found in the response'); // Debug log
+        return [];
+      }
 
       const students: SheetStudent[] = [];
       for (let i = 0; i < rows.length; i++) {
@@ -87,7 +93,7 @@ export class GoogleSheetsService {
 
   async getAttendanceData(className: 'plus-one' | 'plus-two', studentRollNumber: string) {
     try {
-      const sheetName = `${className === 'plus-one' ? 'Sheet1' : 'Plus Two'} Attendance`;
+      const sheetName = `${className === 'plus-one' ? 'Sheet1' : 'Sheet2'}`; // Changed from 'Plus Two' to 'Sheet2'
       const range = `${sheetName}!A:Z`;
       const data = await this.fetchValues(range);
       return data.values || [];

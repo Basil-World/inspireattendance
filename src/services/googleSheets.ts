@@ -47,7 +47,7 @@ export class GoogleSheetsService {
 
   async getDateHeaders(className: 'plus-one' | 'plus-two'): Promise<string[]> {
     try {
-      const sheetName = className === 'plus-one' ? 'Sheet1' : 'Sheet2'; // Changed from 'Plus Two' to 'Sheet2'
+      const sheetName = 'Sheet1'; // Both sheets use Sheet1
       // Fetch the first row to get date headers (B1, C1, D1, etc.)
       const range = `${sheetName}!B1:Z1`;
       const data = await this.fetchValues(range);
@@ -61,7 +61,7 @@ export class GoogleSheetsService {
 
   async getStudentData(className: 'plus-one' | 'plus-two'): Promise<SheetStudent[]> {
     try {
-      const sheetName = className === 'plus-one' ? 'Sheet1' : 'Sheet2'; // Changed from 'Plus Two' to 'Sheet2'
+      const sheetName = 'Sheet1'; // Both sheets use Sheet1
       // Fetch names from A2:A60 and all attendance columns (B:Z to cover multiple dates)
       const range = `${sheetName}!A2:Z60`;
       console.log(`Fetching data from sheet: ${this.sheetId}, range: ${range}`); // Debug log
@@ -93,7 +93,7 @@ export class GoogleSheetsService {
 
   async getAttendanceData(className: 'plus-one' | 'plus-two', studentRollNumber: string) {
     try {
-      const sheetName = `${className === 'plus-one' ? 'Sheet1' : 'Sheet2'}`; // Changed from 'Plus Two' to 'Sheet2'
+      const sheetName = 'Sheet1'; // Both sheets use Sheet1
       const range = `${sheetName}!A:Z`;
       const data = await this.fetchValues(range);
       return data.values || [];

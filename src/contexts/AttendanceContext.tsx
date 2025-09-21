@@ -35,6 +35,10 @@ export const AttendanceProvider: React.FC<AttendanceProviderProps> = ({ children
     'plus-two': '1-ZKvIvNBuc-OWfc4H1ptBZLI7Nv6Uis2ClqGtaFn3I4'
   };
   const DEFAULT_API_KEY = 'AIzaSyD56Y_J-GVpM_6gU3s45EeiqB3luyLi7YA';
+  const SHEET_NAMES = {
+    'plus-one': 'Sheet1',
+    'plus-two': 'Sheet1'  // Changed from Sheet2 to Sheet1 for plus-two
+  };
 
   useEffect(() => {
     // Initialize with default configuration

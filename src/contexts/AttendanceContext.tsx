@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+﻿import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { Student } from '@/types/attendance';
 import { GoogleSheetsService, SheetStudent, initializeGoogleSheets } from '@/services/googleSheets';
 
@@ -22,7 +22,7 @@ interface AttendanceProviderProps {
 }
 
 export const AttendanceProvider: React.FC<AttendanceProviderProps> = ({ children }) => {
-  const [currentClass, setCurrentClass] = useState<ClassType>('plus-one');
+  const [currentClass, setCurrentClass] = useState<ClassType>("plus-one");
   const [students, setStudents] = useState<Student[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -31,28 +31,62 @@ export const AttendanceProvider: React.FC<AttendanceProviderProps> = ({ children
 
   // Default configuration - you can modify these or make them configurable
   const SHEET_IDS = {
-    'plus-one': '1-ZKvIvNBuc-OWfc4H1ptBZLI7Nv6Uis2ClqGtaFn3I4',
-    'plus-two': '1eLEY8EXD758obmzU9XZg5jxGWc2L43V7kLTir-fmH_Q'
+    "plus-one": "1eLEY8EXD758obmzU9XZg5jxGWc2L43V7kLTir-fmH_Q",
+    "plus-two": "1-ZKvIvNBuc-OWfc4H1ptBZLI7Nv6Uis2ClqGtaFn3I4"
   };
-  const DEFAULT_API_KEY = 'AIzaSyD56Y_J-GVpM_6gU3s45EeiqB3luyLi7YA';
+  const DEFAULT_API_KEY = "AIzaSyD56Y_J-GVpM_6gU3s45EeiqB3luyLi7YA";
   const SHEET_NAMES = {
-    'plus-one': 'Sheet1',
-    'plus-two': 'Sheet1'  // Changed from Sheet2 to Sheet1 for plus-two
+    "plus-one": "Sheet1",
+    "plus-two": "Sheet1"  // Changed from Sheet2 to Sheet1 for plus-two
   };
 
   useEffect(() => {
-    // Initialize with default configuration
-    const initializeSheets = async () => {
-      await configureSheets(SHEET_IDS[currentClass], DEFAULT_API_KEY);
+    // Combined initialization and data fetching to ensure proper sequence
+    const initializeAndFetch = async () => {
+      setIsLoading(true); // Set loading state immediately
+      setStudents([]); // Clear current data
+      
+      try {
+        // First configure the sheets service
+        const service = initializeGoogleSheets(SHEET_IDS[currentClass], DEFAULT_API_KEY);
+        setSheetsService(service);
+        
+        // Test the connection before proceeding
+        const connectionTest = await service.testConnection();
+        if (!connectionTest.success) {
+          throw new Error(connectionTest.error || "Failed to connect to Google Sheets");
+        }
+        
+        // Connection successful, now fetch the data
+        const [dateHeaders, sheetStudents] = await Promise.all([
+          service.getDateHeaders(currentClass),
+          service.getStudentData(currentClass)
+        ]);
+        
+        if (!sheetStudents || sheetStudents.length === 0) {
+          throw new Error("No student data found. Please check the sheet format.");
+        }
+        
+        const convertedStudents = sheetStudents.map(sheetStudent => 
+          convertSheetStudentToStudent(sheetStudent, dateHeaders)
+        );
+        
+        setStudents(convertedStudents);
+        setIsConfigured(true);
+        setError(null);
+      } catch (err) {
+        console.error("Error in initialization:", err);
+        const errorMessage = err instanceof Error ? err.message : "Failed to initialize";
+        setError(errorMessage);
+        setIsConfigured(false);
+        setStudents([]);
+      } finally {
+        setIsLoading(false);
+      }
     };
-    initializeSheets();
-  }, [currentClass]);
 
-  useEffect(() => {
-    if (isConfigured) {
-      refreshData();
-    }
-  }, [currentClass, isConfigured]);
+    initializeAndFetch();
+  }, [currentClass]); // Only depend on currentClass changes
 
   const configureSheets = async (sheetId: string, apiKey: string) => {
     try {
@@ -65,11 +99,11 @@ export const AttendanceProvider: React.FC<AttendanceProviderProps> = ({ children
         setIsConfigured(true);
         setError(null);
       } else {
-        setError(connectionTest.error || 'Failed to connect to Google Sheets');
+        setError(connectionTest.error || "Failed to connect to Google Sheets");
         setIsConfigured(false);
       }
     } catch (err) {
-      setError('Failed to configure Google Sheets service');
+      setError("Failed to configure Google Sheets service");
       setIsConfigured(false);
     }
   };
@@ -84,12 +118,12 @@ export const AttendanceProvider: React.FC<AttendanceProviderProps> = ({ children
         const attendanceStatus = sheetStudent.attendanceData[i];
         const dateHeader = dateHeaders[i];
         
-        if (attendanceStatus && attendanceStatus.trim() !== '' && dateHeader) {
-          // Convert 'p' to 'present' and 'a' to 'absent'
-          const status = attendanceStatus.toLowerCase().trim() === 'p' ? 'present' : 'absent';
+        if (attendanceStatus && attendanceStatus.trim() !== "" && dateHeader) {
+          // Convert "p" to "present" and "a" to "absent"
+          const status = attendanceStatus.toLowerCase().trim() === "p" ? "present" : "absent";
           attendanceRecords.push({
-            date: dateHeader, // Use the date from the header
-            status: status as 'present' | 'absent'
+            date: dateHeader,
+            status: status as "present" | "absent"
           });
         }
       }
@@ -99,56 +133,15 @@ export const AttendanceProvider: React.FC<AttendanceProviderProps> = ({ children
       id: sheetStudent.rollNumber || Math.random().toString(),
       name: sheetStudent.name,
       rollNumber: sheetStudent.rollNumber,
-      attendanceRecords: attendanceRecords // Only use real data from sheets
+      attendanceRecords: attendanceRecords
     };
   };
 
   const refreshData = async () => {
-    setIsLoading(true);
-    setError(null);
-    
-    try {
-      // Reconfigure the service with the correct sheet ID for the current class
-      await configureSheets(SHEET_IDS[currentClass], DEFAULT_API_KEY);
-      
-      if (!sheetsService) {
-        throw new Error('Google Sheets service not configured');
-      }
-
-    setIsLoading(true);
-    setError(null);
-
-    try {
-      // Fetch both date headers and student data
-      const [dateHeaders, sheetStudents] = await Promise.all([
-        sheetsService.getDateHeaders(currentClass),
-        sheetsService.getStudentData(currentClass)
-      ]);
-      
-      if (sheetStudents.length === 0) {
-        setStudents([]);
-        setError('No student data found in Google Sheets. Please check your sheet has data in the correct format.');
-        return;
-      }
-      
-      const convertedStudents = sheetStudents.map(sheetStudent => 
-        convertSheetStudentToStudent(sheetStudent, dateHeaders)
-      );
-      
-      // Students already have attendance data from the sheet conversion
-      setStudents(convertedStudents);
-    } catch (err) {
-      console.error('Error fetching data:', err);
-      const errorMessage = err instanceof Error ? err.message : 'Failed to fetch data';
-      setError(errorMessage);
-      
-      // No fallback data - only show real data from Google Sheets
-      setStudents([]);
-    } finally {
-      setIsLoading(false);
-    }
+    // Force a re-render by changing the currentClass to itself
+    // This will trigger the useEffect and reload the data
+    setCurrentClass(currentClass);
   };
-
 
   const value: AttendanceContextType = {
     currentClass,
@@ -171,7 +164,7 @@ export const AttendanceProvider: React.FC<AttendanceProviderProps> = ({ children
 export const useAttendance = () => {
   const context = useContext(AttendanceContext);
   if (context === undefined) {
-    throw new Error('useAttendance must be used within an AttendanceProvider');
+    throw new Error("useAttendance must be used within an AttendanceProvider");
   }
   return context;
 };

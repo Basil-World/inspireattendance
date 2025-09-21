@@ -60,8 +60,8 @@ export class GoogleSheetsService {
   async getStudentData(className: 'plus-one' | 'plus-two'): Promise<SheetStudent[]> {
     try {
       const sheetName = className === 'plus-one' ? 'Sheet1' : 'Plus Two';
-      // Fetch names from A2:A59 and all attendance columns (B:Z to cover multiple dates)
-      const range = `${sheetName}!A2:Z59`;
+      // Fetch names from A2:A60 and all attendance columns (B:Z to cover multiple dates)
+      const range = `${sheetName}!A2:Z60`;
       const data = await this.fetchValues(range);
       const rows = data.values;
       if (!rows || rows.length === 0) return [];

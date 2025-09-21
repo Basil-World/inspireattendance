@@ -30,16 +30,19 @@ export const AttendanceProvider: React.FC<AttendanceProviderProps> = ({ children
   const [sheetsService, setSheetsService] = useState<GoogleSheetsService | null>(null);
 
   // Default configuration - you can modify these or make them configurable
-  const DEFAULT_SHEET_ID = '1eLEY8EXD758obmzU9XZg5jxGWc2L43V7kLTir-fmH_Q'; // Change this to your new public sheet ID
+  const SHEET_IDS = {
+    'plus-one': '1eLEY8EXD758obmzU9XZg5jxGWc2L43V7kLTir-fmH_Q',
+    'plus-two': '1-ZKvIvNBuc-OWfc4H1ptBZLI7Nv6Uis2ClqGtaFn3I4'
+  };
   const DEFAULT_API_KEY = 'AIzaSyD56Y_J-GVpM_6gU3s45EeiqB3luyLi7YA';
 
   useEffect(() => {
     // Initialize with default configuration
     const initializeSheets = async () => {
-      await configureSheets(DEFAULT_SHEET_ID, DEFAULT_API_KEY);
+      await configureSheets(SHEET_IDS[currentClass], DEFAULT_API_KEY);
     };
     initializeSheets();
-  }, []);
+  }, [currentClass]);
 
   useEffect(() => {
     if (isConfigured) {
@@ -97,6 +100,9 @@ export const AttendanceProvider: React.FC<AttendanceProviderProps> = ({ children
   };
 
   const refreshData = async () => {
+    // Reconfigure the service with the correct sheet ID for the current class
+    await configureSheets(SHEET_IDS[currentClass], DEFAULT_API_KEY);
+    
     if (!sheetsService) {
       setError('Google Sheets service not configured');
       return;
